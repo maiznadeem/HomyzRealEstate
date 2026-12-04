@@ -124,7 +124,7 @@ Names only; the values never go in the repo.
 
 ### Data access
 
-- **The API's database user** is `homyz-app`, with `readWrite` on `Homyz-Database` only. That database holds the `Residency`, `User`, `RateLimit` (expires on its own) and `UploadNonce` collections.
+- **The API's database user** is `homyz-app`, with `readWrite` on `Homyz-Database` only. That database holds the `Residency`, `User`, `RateLimit` (expires on its own) and `UploadNonce` collections. `UploadNonce` records which image ids were signed, so none is signed twice; each record expires 7 days after signing.
 - **The cluster** also hosts the procurement app's database, with its own user. Its network access isn't IP-restricted, because Cloud Run has no fixed outbound addresses without a paid NAT. Per-app credentials and TLS protect it.
 - **Images** live in Cloudinary's *Homyz Real Estate* folder, written only through the signed upload preset.
 
