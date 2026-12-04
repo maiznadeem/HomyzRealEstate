@@ -25,11 +25,27 @@ const RULES = Object.assign(Object.create(null), {
 })
 const REQUIRED = ['timestamp', 'upload_preset', 'folder', 'public_id']
 
-// Every public id ever signed, kept permanently so an id can never be signed twice. One small
-// document per upload, and uploads are rate-limited.
+// Each public id signed recently, so an id can't be signed twice while a signature for it could still be used.
+// The server signs only within MAX_AGE_SECONDS of the timestamp and Cloudinary rejects signatures older than an
+// hour, so a week is ample. MongoDB deletes each record after that, so the collection (which holds the
+// uploader's email) doesn't grow forever.
 const NONCES = 'UploadNonce'
+const NONCE_TTL_SECONDS = 7 * 24 * 60 * 60
+let ttlIndexReady = null
+
+const ensureTtlIndex = () => {
+    ttlIndexReady ??= prisma.$runCommandRaw({
+        createIndexes: NONCES,
+        indexes: [{ key: { signedAt: 1 }, name: 'signedAt_ttl', expireAfterSeconds: NONCE_TTL_SECONDS }],
+    }).catch((err) => {
+        ttlIndexReady = null
+        throw err
+    })
+    return ttlIndexReady
+}
 
 const claimPublicId = async (publicId, userEmail) => {
+    await ensureTtlIndex()
     // A duplicate _id comes back as a write error in the result rather than as an exception.
     const result = await prisma.$runCommandRaw({
         insert: NONCES,
